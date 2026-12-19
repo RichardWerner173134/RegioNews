@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="park">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RegioNews – Dein Morgen</title>
+  <script src="theme.js"></script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%8F%B0%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Barock-Deko: nur im Theme "barock" sichtbar -->
+  <div class="leaves" aria-hidden="true">
+    <span>🍂</span><span>🍁</span><span>🍃</span><span>🍂</span><span>🍁</span><span>🍃</span><span>🍂</span><span>🍁</span>
+  </div>
+
+  <header class="masthead">
+    <div class="masthead-top">
+      <span id="today" class="dateline"></span>
+      <div class="controls">
+        <div class="theme-switch" role="group" aria-label="Design wählen">
+          <button type="button" data-theme-btn="schlicht">Schlicht</button>
+          <button type="button" data-theme-btn="park">Park</button>
+          <button type="button" data-theme-btn="barock">Barock</button>
+        </div>
+        <button type="button" id="ortToggle" class="ort-toggle" aria-expanded="false" aria-controls="ortForm">Ort ändern</button>
+        <form id="ortForm" class="ort-form" autocomplete="off" hidden>
+          <label for="ortInput" class="visually-hidden">Ort</label>
+          <input id="ortInput" type="text" placeholder="anderer Ort …" required>
+          <button type="submit">Los</button>
+        </form>
+      </div>
+    </div>
+    <p class="crest" aria-hidden="true">✦ ❦ ✦</p>
+    <h1 id="greeting">Guten Morgen</h1>
+    <p class="subline">Was ist neu in <strong id="ortName">Machern</strong>? <a id="ortHome" class="ort-home" href="./" hidden></a></p>
+  </header>
+
+  <!-- Panorama frei nach dem Schlosspark Machern (Ritterburg, Pyramide, Teich).
+       Himmelsfarben kommen aus CSS-Variablen und folgen dem aktuellen Wetter. -->
+  <figure class="panorama">
+    <svg viewBox="0 0 1200 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" style="stop-color:var(--sky-top)"/>
+          <stop offset="1" style="stop-color:var(--sky-bottom)"/>
+        </linearGradient>
+        <linearGradient id="pondGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" style="stop-color:var(--sky-bottom)"/>
+          <stop offset="1" style="stop-color:var(--pond)"/>
+        </linearGradient>
+      </defs>
+      <rect width="1200" height="230" fill="url(#skyGrad)"/>
+      <g class="stars">
+        <circle cx="120" cy="30" r="1.5"/><circle cx="260" cy="20" r="1"/><circle cx="410" cy="44" r="1.5"/>
+        <circle cx="560" cy="18" r="1"/><circle cx="660" cy="60" r="1.2"/><circle cx="780" cy="26" r="1.5"/>
+        <circle cx="1010" cy="40" r="1"/><circle cx="1150" cy="22" r="1.5"/>
+      </g>
+      <g class="sun"><circle class="sun-rays" cx="905" cy="62" r="34"/><circle cx="905" cy="62" r="22"/></g>
+      <g class="clouds">
+        <g class="cloud c1"><ellipse cx="330" cy="52" rx="70" ry="12"/><ellipse cx="370" cy="43" rx="40" ry="13"/></g>
+        <g class="cloud c2"><ellipse cx="700" cy="34" rx="55" ry="9"/><ellipse cx="680" cy="28" rx="26" ry="9"/></g>
+        <g class="cloud c3"><ellipse cx="1080" cy="72" rx="80" ry="11"/><ellipse cx="1050" cy="64" rx="36" ry="11"/></g>
+      </g>
+      <g class="rainfall">
+        <path d="M0 0 L-14 200 M60 0 L46 200 M120 0 L106 200 M180 0 L166 200 M240 0 L226 200 M300 0 L286 200 M360 0 L346 200 M420 0 L406 200 M480 0 L466 200 M540 0 L526 200 M600 0 L586 200 M660 0 L646 200 M720 0 L706 200 M780 0 L766 200 M840 0 L826 200 M900 0 L886 200 M960 0 L946 200 M1020 0 L1006 200 M1080 0 L1066 200 M1140 0 L1126 200 M1200 0 L1186 200"/>
+      </g>
+      <g class="birds">
+        <path d="M500 70 q6 -6 12 0 q6 -6 12 0"/><path d="M530 58 q5 -5 10 0 q5 -5 10 0"/><path d="M560 76 q4 -4 8 0 q4 -4 8 0"/>
+      </g>
+
+      <!-- ferne Baumkulisse -->
+      <g fill="var(--tree-far)">
+        <path d="M0 160 Q40 120 80 140 Q110 110 150 135 Q190 115 230 140 L230 175 L0 175Z"/>
+        <path d="M430 160 Q470 128 510 146 Q550 118 600 140 Q640 120 690 148 Q730 130 770 150 L770 175 L430 175Z"/>
+        <path d="M880 158 Q930 122 975 142 Q1020 112 1070 138 Q1120 118 1200 140 L1200 175 L880 175Z"/>
+      </g>
+
+      <!-- Ritterburg (Ruine) -->
+      <g fill="var(--ruin)">
+        <path d="M262 178 L262 64 L268 64 L268 56 L276 56 L276 64 L284 64 L284 56 L292 56 L292 64 L300 64 L300 56 L308 56 L308 64 L314 64 L314 178Z"/>
+        <path d="M314 178 L314 118 L326 112 L330 124 L342 116 L348 130 L360 126 L366 178Z"/>
+        <path d="M262 178 L262 132 L246 140 L240 178Z"/>
+      </g>
+      <g class="windows" fill="var(--sky-bottom)">
+        <path d="M282 96 a6 6 0 0 1 12 0 L294 112 L282 112Z"/>
+        <path d="M284 140 a4 4 0 0 1 8 0 L292 150 L284 150Z"/>
+        <path d="M333 140 a4 4 0 0 1 8 0 L341 152 L333 152Z"/>
+      </g>
+      <g class="flag"><path d="M288 56 L288 30" stroke="var(--ruin)" stroke-width="2"/><path d="M288 30 L310 36 L288 42Z" fill="var(--accent)"/></g>
+
+      <!-- Pyramide -->
+      <path fill="var(--stone)" d="M790 178 L835 120 L880 178Z"/>
+      <path fill="var(--stone-shade)" d="M835 120 L880 178 L846 178Z"/>
+      <path fill="var(--ruin)" d="M829 178 L829 166 a6 6 0 0 1 12 0 L841 178Z"/>
+      <circle class="pyramid-glow" cx="835" cy="120" r="5"/>
+
+      <!-- Rasen -->
+      <path fill="var(--lawn)" d="M0 172 Q300 160 600 170 T1200 168 L1200 230 L0 230Z"/>
+
+      <!-- Teich mit Spiegelung -->
+      <path fill="url(#pondGrad)" d="M470 196 Q640 178 900 190 Q980 196 940 214 Q700 232 500 220 Q430 212 470 196Z"/>
+      <path fill="var(--stone)" opacity=".25" d="M790 186 L835 222 L880 186Z"/>
+      <path class="ripples" stroke="var(--sky-top)" stroke-width="1.5" opacity=".5" fill="none" d="M560 204 h60 M700 210 h80 M820 200 h40"/>
+      <!-- Park: ein ganz normaler Höckerschwan -->
+      <g class="swan swan-park">
+        <g class="swan-flip"><g transform="translate(640 207) scale(1.25)">
+          <ellipse class="swan-mirror" cx="4" cy="2.5" rx="21" ry="2.2"/>
+          <path class="swan-body" d="M-16 -1 Q-17 -9 -6 -10 Q6 -11 14 -7 Q19 -9 25 -16 Q24 -5 16 0 Q0 3 -16 -1Z"/>
+          <path class="swan-wing" d="M-5 -8 Q5 -15 18 -10 Q10 -5 -1 -5Z"/>
+          <path class="swan-feather" d="M2 -9 Q8 -11 13 -9 M5 -7 Q10 -8 15 -8"/>
+          <path class="swan-neck" d="M-11 -7 C-18 -12 -8 -20 -12 -27 C-14 -30 -17 -29 -18 -27.5"/>
+          <ellipse class="swan-head" cx="-17.6" cy="-27.6" rx="3.3" ry="2.4"/>
+          <path class="swan-beak" d="M-20 -28.6 L-26.5 -26.4 L-20 -25.8Z"/>
+          <circle class="swan-knob" cx="-20.4" cy="-27.6" r="1.1"/>
+          <circle class="swan-eye" cx="-17.2" cy="-28.2" r=".55"/>
+        </g></g>
+      </g>
+      <!-- Barock: der Schwan mit Helikopterhals. Der war schon immer so. -->
+      <g class="swan swan-heli">
+        <g class="swan-flip"><g transform="translate(600 207) scale(1.35)">
+          <ellipse class="swan-mirror" cx="4" cy="2.5" rx="21" ry="2.2"/>
+          <path class="swan-wake" d="M26 -1 h10 M28 2 h14 M25 5 h8"/>
+          <path class="swan-body" d="M-16 -1 Q-17 -9 -6 -10 Q6 -11 14 -7 Q19 -9 25 -16 Q24 -5 16 0 Q0 3 -16 -1Z"/>
+          <path class="swan-wing" d="M-5 -8 Q5 -15 18 -10 Q10 -5 -1 -5Z"/>
+          <path class="swan-feather" d="M2 -9 Q8 -11 13 -9 M5 -7 Q10 -8 15 -8"/>
+          <!-- Hals-Achse: Drehpunkt ist der Halsansatz -->
+          <g transform="translate(-10 -8)">
+            <g class="heli-tilt">
+            <circle class="heli-disk" r="21"/>
+            <g class="heli-neck">
+              <path class="swan-neck" d="M0 0 L0 -18"/>
+              <ellipse class="swan-head" cx="-1.5" cy="-19.5" rx="3.3" ry="2.4"/>
+              <path class="swan-beak" d="M-4 -20.5 L-10.5 -18.3 L-4 -17.7Z"/>
+              <circle class="swan-knob" cx="-4.4" cy="-19.5" r="1.1"/>
+              <circle class="swan-eye" cx="-1.2" cy="-20.1" r=".55"/>
+            </g>
+            </g>
+            <circle class="heli-hub" r="1.6"/>
+          </g>
+        </g></g>
+      </g>
+
+      <!-- Bäume im Vordergrund -->
+      <g fill="var(--tree-near)">
+        <circle cx="60" cy="150" r="42"/><circle cx="110" cy="128" r="48"/><circle cx="160" cy="160" r="34"/>
+        <rect x="104" y="160" width="10" height="40"/>
+        <circle cx="415" cy="160" r="26"/><circle cx="440" cy="146" r="30"/><rect x="434" y="168" width="7" height="26"/>
+        <circle cx="1050" cy="150" r="34"/><circle cx="1100" cy="122" r="50"/><circle cx="1150" cy="150" r="40"/><circle cx="1190" cy="132" r="38"/>
+        <rect x="1094" y="160" width="10" height="44"/>
+      </g>
+      <g fill="var(--tree-dark)">
+        <path d="M700 200 L712 140 L724 200Z"/><rect x="709" y="198" width="6" height="10"/>
+        <path d="M940 196 L950 150 L960 196Z"/>
+      </g>
+    </svg>
+    <div class="swan-ctrl" role="group" aria-label="Schwanenhals: Drehachsen">
+      <span aria-hidden="true">🦢 Hals</span>
+      <button type="button" data-achse="x" title="Überschlag (x-Achse)">X</button>
+      <button type="button" data-achse="y" title="Helikopter (y-Achse)">Y</button>
+      <button type="button" data-achse="z" title="Propeller (z-Achse)">Z</button>
+      <label class="swan-tilt" title="Neigung der z-Achse">∠ <input id="swanTilt" type="range" min="0" max="85" step="5" aria-label="Neigung der z-Achse in Grad"> <output id="swanTiltOut">0°</output></label>
+    </div>
+    <figcaption>frei nach dem Schlosspark Machern · Ritterburg, Pyramide &amp; Teich</figcaption>
+  </figure>
+
+  <main class="layout">
+    <section class="weather" aria-labelledby="weatherTitle">
+      <h2 id="weatherTitle" class="section-title">Himmel &amp; Wetter</h2>
+      <div id="weatherNow" class="weather-now card"><p class="muted">Lade Wetter …</p></div>
+      <div id="forecast" class="forecast"></div>
+    </section>
+
+    <section class="news" aria-labelledby="newsTitle">
+      <h2 id="newsTitle" class="section-title"><span id="newsOrt">Aus Machern</span></h2>
+      <p id="newsHint" class="muted small">Lade …</p>
+      <div id="news" class="news-list"><p class="muted">Lade Nachrichten …</p></div>
+    </section>
+
+    <section class="umkreis" aria-labelledby="umkreisTitle">
+      <h2 id="umkreisTitle" class="section-title">Im Umkreis <span class="small-title">bis <span id="umkreisKm">50</span> km</span></h2>
+      <p id="umkreisHint" class="muted small">Meldungen aus den Nachbarorten.</p>
+      <div id="umkreis" class="news-list"><p class="muted">Lade Umkreis …</p></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p class="fleuron" aria-hidden="true">❦</p>
+    Wetter: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> ·
+    Nachrichten: Google News RSS und – in der Region Leipzig/Muldental –
+    <a href="https://www.lvz.de/" target="_blank" rel="noopener">LVZ</a> ·
+    Nachbarorte: <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a> ·
+    Inhalte und Rechte liegen bei den jeweiligen Verlagen ·
+    <span id="updated"></span> ·
+    <a href="impressum.html">Impressum &amp; Datenschutz</a>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
