@@ -681,9 +681,10 @@
   });
 
   // ---------- Helikopterschwan ----------
-  // SVG-Animationen (SMIL) statt CSS: sie drehen im eigenen Koordinatensystem um den
-  // Halsansatz, auch während der Schwan schwimmt. Jede Achse ist eine eigene Animation,
-  // die Wirkungen addieren sich. y und x sind 3D-Drehungen, gezeichnet als Kosinus-Stauchung.
+  // Der Hals dreht sich in 3D um den Halsansatz; gezeichnet wird die Parallelprojektion
+  // auf die Bildebene (2×2-Matrix), bei jedem Frame neu berechnet – auch während er schwimmt.
+  // Mehrere Achsen: die Drehungen werden hintereinander ausgeführt.
+  // Genau eine Achse: sie lässt sich um NEIGUNG Grad anwinkeln.
   // Achsen: ?schwan=… in der Adresse > Knöpfe (im Browser gespeichert) > config.js
   const SWAN_KEY = "regionews.schwan";
   function swanAxes() {
@@ -698,46 +699,77 @@
   function swanTilt() {
     let saved = null;
     try { saved = localStorage.getItem(TILT_KEY); } catch (e) { /* privater Modus */ }
-    const v = Number(saved !== null ? saved : (CFG.SCHWAN || {}).Z_NEIGUNG ?? 0);
+    const cfg = CFG.SCHWAN || {};
+    const v = Number(saved !== null ? saved : cfg.NEIGUNG ?? cfg.Z_NEIGUNG ?? 0);
     return Math.max(0, Math.min(85, isFinite(v) ? v : 0));
   }
 
+  const AXIS = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+  // Achse um deg anwinkeln: z kippt nach hinten, y und x zum Betrachter hin
+  function tiltedAxis(a, deg) {
+    const t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
+    return a === "z" ? [0, s, c] : a === "y" ? [0, c, s] : [c, 0, s];
+  }
+  // Drehmatrix um Einheitsvektor n (Rodrigues)
+  function rot(n, th) {
+    const [x, y, z] = n, c = Math.cos(th), s = Math.sin(th), k = 1 - c;
+    return [[c + k * x * x, k * x * y - s * z, k * x * z + s * y],
+            [k * x * y + s * z, c + k * y * y, k * y * z - s * x],
+            [k * x * z - s * y, k * y * z + s * x, c + k * z * z]];
+  }
+  const mul = (A, B) => A.map((r) => [0, 1, 2].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+
+  let swanFrame = 0;
   function setupHeliSwan(achsen) {
     const neck = document.querySelector(".heli-neck");
     if (!neck) return;
     const cfg = CFG.SCHWAN || {};
+    const list = ["x", "y", "z"].filter((a) => achsen.includes(a));
+    const single = list.length === 1;
+    const tilt = single ? swanTilt() : 0;
+    const axes = list.map((a) => (single ? tiltedAxis(a, tilt) : AXIS[a]));
+
     document.querySelectorAll("[data-achse]").forEach((b) =>
-      b.setAttribute("aria-pressed", String(achsen.includes(b.dataset.achse))));
-    const dur = Math.max(0.1, Number(cfg.UMDREHUNG_S) || 0.9) + "s";
-    const NS = "http://www.w3.org/2000/svg";
-    // cos-Verlauf: 1 → 0 beschleunigt, 0 → -1 bremst ab, usw.
-    const COS = { keyTimes: "0;.25;.5;.75;1", calcMode: "spline",
-      keySplines: ".42 0 1 1;0 0 .58 1;.42 0 1 1;0 0 .58 1" };
-    const anims = {
-      z: { type: "rotate", values: "0;360" },
-      y: Object.assign({ type: "scale", values: "1 1;0 1;-1 1;0 1;1 1" }, COS),
-      x: Object.assign({ type: "scale", values: "1 1;1 0;1 -1;1 0;1 1" }, COS)
-    };
-    neck.querySelectorAll("animateTransform").forEach((a) => a.remove());
-    ["z", "y", "x"].filter((a) => achsen.includes(a)).forEach((a) => {
-      const el = document.createElementNS(NS, "animateTransform");
-      const attrs = Object.assign({ attributeName: "transform", dur, repeatCount: "indefinite", additive: "sum" }, anims[a]);
-      Object.keys(attrs).forEach((k) => el.setAttribute(k, attrs[k]));
-      neck.appendChild(el);
-    });
-    // Rotorscheibe nur, wenn der Hals im Kreis rotiert
-    const disk = document.querySelector(".heli-disk");
-    if (disk) disk.style.display = achsen.includes("z") ? "" : "none";
-    // Neigung der z-Achse: die Drehebene kippt nach hinten → der Kreis wird zur Ellipse
-    const tilt = achsen.includes("z") ? swanTilt() : 0;
-    const tiltEl = document.querySelector(".heli-tilt");
-    if (tiltEl) tiltEl.setAttribute("transform", "scale(1 " + Math.cos(tilt * Math.PI / 180).toFixed(3) + ")");
+      b.setAttribute("aria-pressed", String(list.includes(b.dataset.achse))));
     const range = $("swanTilt");
-    if (range) { range.value = swanTilt(); range.disabled = !achsen.includes("z"); $("swanTiltOut").textContent = swanTilt() + "°"; }
-    // „Bewegung reduzieren“: Hals bleibt stehen
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      neck.querySelectorAll("animateTransform").forEach((a) => a.remove());
+    if (range) {
+      range.value = swanTilt();
+      range.disabled = !single;
+      range.title = single ? "Neigung der " + list[0] + "-Achse" : "Neigung nur bei genau einer Achse";
+      $("swanTiltOut").textContent = single ? swanTilt() + "°" : "–";
     }
+
+    // Rotorscheibe = Drehebene der einzigen Achse, projiziert als Ellipse
+    const disk = document.querySelector(".heli-disk");
+    if (disk) {
+      if (single) {
+        const [nx, ny, nz] = axes[0];
+        const ry = 21 * Math.abs(nz);
+        disk.setAttribute("ry", ry.toFixed(2));
+        disk.setAttribute("transform", "rotate(" + (Math.atan2(-nx, ny) * 180 / Math.PI).toFixed(1) + ")");
+        disk.style.display = ry < 0.8 ? "none" : "";
+      } else {
+        disk.style.display = "none";
+      }
+    }
+    const tiltEl = document.querySelector(".heli-tilt");
+    if (tiltEl) tiltEl.removeAttribute("transform");
+
+    cancelAnimationFrame(swanFrame);
+    neck.querySelectorAll("animateTransform").forEach((a) => a.remove());
+    if (!axes.length) { neck.removeAttribute("transform"); return; }
+    const period = Math.max(0.1, Number(cfg.UMDREHUNG_S) || 0.9) * 1000;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const draw = (now) => {
+      if (document.documentElement.dataset.theme === "barock" || still) {
+        const th = still ? 0 : (now % period) / period * 2 * Math.PI;
+        let R = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+        axes.forEach((n) => { R = mul(R, rot(n, th)); });
+        neck.setAttribute("transform", "matrix(" + [R[0][0], R[1][0], R[0][1], R[1][1]].map((v) => v.toFixed(4)).join(" ") + " 0 0)");
+      }
+      if (!still) swanFrame = requestAnimationFrame(draw);
+    };
+    swanFrame = requestAnimationFrame(draw);
   }
 
   document.querySelectorAll("[data-achse]").forEach((b) => b.addEventListener("click", () => {

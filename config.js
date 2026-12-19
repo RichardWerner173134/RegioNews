@@ -22,9 +22,9 @@ window.REGIONEWS_CONFIG = {
   // ACHSEN: beliebige Kombination aus "x" (Überschlag), "y" (Helikopter, um die senkrechte Achse)
   //         und "z" (Propeller, im Kreis). Beispiele: "z", "y", "xy", "xyz". Leer = Hals steht still.
   // UMDREHUNG_S: Sekunden pro Umdrehung.
-  // Z_NEIGUNG: Neigung der z-Achse in Grad (0 = flacher Kreis, 85 = fast von der Seite → Propeller).
+  // NEIGUNG: nur wenn genau EINE Achse gewählt ist – diese Achse wird um so viele Grad angewinkelt (0–85).
   // Zum Ausprobieren ohne Bearbeiten: ?schwan=xyz an die Adresse hängen.
-  SCHWAN: { ACHSEN: "z", UMDREHUNG_S: 0.9, Z_NEIGUNG: 60 },
+  SCHWAN: { ACHSEN: "z", UMDREHUNG_S: 0.9, NEIGUNG: 60 },
 
   // Orte der Region: Name → [Breite, Länge, LVZ-Lokalressort oder null]
   // Feed: https://www.lvz.de/arc/outboundfeeds/rss/category/lokales/<ressort>/

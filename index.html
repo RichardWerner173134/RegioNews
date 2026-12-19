@@ -127,7 +127,7 @@
           <!-- Hals-Achse: Drehpunkt ist der Halsansatz -->
           <g transform="translate(-10 -8)">
             <g class="heli-tilt">
-            <circle class="heli-disk" r="21"/>
+            <ellipse class="heli-disk" rx="21" ry="21"/>
             <g class="heli-neck">
               <path class="swan-neck" d="M0 0 L0 -18"/>
               <ellipse class="swan-head" cx="-1.5" cy="-19.5" rx="3.3" ry="2.4"/>
@@ -159,7 +159,7 @@
       <button type="button" data-achse="x" title="Überschlag (x-Achse)">X</button>
       <button type="button" data-achse="y" title="Helikopter (y-Achse)">Y</button>
       <button type="button" data-achse="z" title="Propeller (z-Achse)">Z</button>
-      <label class="swan-tilt" title="Neigung der z-Achse">∠ <input id="swanTilt" type="range" min="0" max="85" step="5" aria-label="Neigung der z-Achse in Grad"> <output id="swanTiltOut">0°</output></label>
+      <label class="swan-tilt" title="Neigung der Achse">∠ <input id="swanTilt" type="range" min="0" max="85" step="5" aria-label="Neigung der Achse in Grad"> <output id="swanTiltOut">0°</output></label>
     </div>
     <figcaption>frei nach dem Schlosspark Machern · Ritterburg, Pyramide &amp; Teich</figcaption>
   </figure>
