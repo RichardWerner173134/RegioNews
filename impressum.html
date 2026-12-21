@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Impressum &amp; Datenschutz – RegioNews</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Hinweis &amp; Datenschutz – RegioNews</title>
   <script src="theme.js"></script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%8F%B0%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
@@ -12,99 +15,25 @@
   <main class="legal">
     <p><a href="index.html">← Zurück zur Übersicht</a></p>
 
-    <h1 style="font-family: Georgia, serif;">Impressum</h1>
+    <h1 style="font-family: Georgia, serif;">Hinweis &amp; Datenschutz</h1>
 
-    <!-- Gelb markierte Platzhalter durch eigene Angaben ersetzen.
-         Postfach ist nicht zulässig – es muss eine ladungsfähige Anschrift sein. -->
-    <h2>Angaben gemäß § 5 DDG</h2>
     <p>
-      <span class="todo">[Vorname Nachname]</span><br>
-      <span class="todo">[Straße Hausnummer]</span><br>
-      <span class="todo">[PLZ Ort]</span><br>
-      Deutschland
+      Private Seite für den persönlichen und familiären Gebrauch: nicht kommerziell, ohne eigene
+      redaktionelle Inhalte. Angezeigt werden nur Überschriften mit Link zum Original; Rechte bei den Verlagen.
+      Keine Gewähr für fremde Inhalte und Links.
     </p>
 
-    <h2>Kontakt</h2>
-    <p>E-Mail: <span class="todo">[E-Mail-Adresse]</span></p>
+    <h2>Datenschutz</h2>
+    <ul>
+      <li>Keine Cookies, kein Tracking, keine Konten, keine Formulare.</li>
+      <li>Das Wetter lädt Ihr Browser direkt von Open-Meteo; dabei sieht Open-Meteo Ihre IP-Adresse.</li>
+      <li>Die Nachrichten (LVZ, MDR, tagesschau, Google News) holt der Server dieser Seite (Zwischenspeicher 10 Minuten, ohne Protokoll).</li>
+      <li>Design und Schwan-Einstellung bleiben nur in Ihrem Browser (Local Storage).</li>
+    </ul>
 
-    <h2>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
-    <p><span class="todo">[Vorname Nachname]</span>, Anschrift wie oben</p>
-
-    <h2>Hinweis</h2>
-    <p>
-      Dies ist eine private, nicht-kommerzielle Website. Sie zeigt automatisch zusammengestellte
-      Überschriften und Links zu Nachrichten aus öffentlich zugänglichen RSS-Feeds sowie Wetterdaten.
-      Es werden keine eigenen redaktionellen Inhalte veröffentlicht.
+    <p class="muted small" style="margin-top: 2rem;">
+      Quellen: LVZ, MDR, tagesschau, Google News · Wetter: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0) · Gemeinden: Wikidata (CC0)
     </p>
-
-    <h2>Haftung für Inhalte</h2>
-    <p>
-      Die Inhalte dieser Seite werden automatisch aus fremden Quellen (Google News, Leipziger Volkszeitung, Wikidata,
-      Open-Meteo) abgerufen. Für deren Richtigkeit, Vollständigkeit und Aktualität wird keine Gewähr übernommen.
-      Als Diensteanbieter bin ich nach den allgemeinen Gesetzen für eigene Inhalte verantwortlich; für fremde,
-      lediglich übermittelte oder verlinkte Informationen gelten die Haftungsbeschränkungen der §§ 7–10 DDG.
-      Bei Bekanntwerden von Rechtsverletzungen werden die betreffenden Inhalte umgehend entfernt.
-    </p>
-
-    <h2>Haftung für Links</h2>
-    <p>
-      Diese Seite enthält Links zu externen Websites Dritter, auf deren Inhalte ich keinen Einfluss habe.
-      Für diese fremden Inhalte ist stets der jeweilige Anbieter oder Betreiber verantwortlich. Zum Zeitpunkt
-      der Verlinkung waren keine Rechtsverstöße erkennbar. Bei Bekanntwerden von Rechtsverletzungen werden
-      derartige Links umgehend entfernt.
-    </p>
-
-    <h2>Urheberrecht</h2>
-    <p>
-      Die verlinkten Artikel, Überschriften und Marken sind Eigentum der jeweiligen Verlage und Rechteinhaber.
-      Es werden ausschließlich Überschriften mit Link zur Originalquelle angezeigt; Artikeltexte, Teaser
-      und Bilder werden nicht übernommen. Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>
-      (Lizenz CC BY 4.0).
-    </p>
-
-    <h1 style="font-family: Georgia, serif; margin-top: 2.5rem;">Datenschutz</h1>
-
-    <h2>Verantwortlicher</h2>
-    <p>Verantwortlich im Sinne der DSGVO ist die im Impressum genannte Person.</p>
-
-    <h2>Keine Erhebung personenbezogener Daten</h2>
-    <p>
-      Diese Seite verwendet keine Cookies, kein Tracking, keine Analyse-Werkzeuge, keine Kontaktformulare
-      und keine Benutzerkonten. Der Webserver dieser Seite schreibt keine Zugriffsprotokolle.
-    </p>
-    <!-- Falls die Seite bei einem Hoster liegt, der Server-Logfiles schreibt (IP-Adresse, Zeitpunkt,
-         aufgerufene Seite), den folgenden Absatz einkommentieren und anpassen:
-    <h2>Hosting</h2>
-    <p>Die Seite wird bei [Hoster, Anschrift] gehostet. Der Hoster speichert beim Aufruf technisch notwendige
-       Daten (IP-Adresse, Datum und Uhrzeit, aufgerufene Seite) für [x] Tage zur Sicherstellung des Betriebs.
-       Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO.</p>
-    -->
-
-    <h2>Abruf externer Daten</h2>
-    <p>
-      Wetter- und Nachrichtendaten werden vom Server dieser Seite abgerufen, nicht von Ihrem Browser.
-      Ihre IP-Adresse wird dabei nicht an Dritte (Open-Meteo, Google, LVZ) übermittelt. Erst wenn Sie
-      einen Artikel-Link anklicken, rufen Sie die Website des jeweiligen Anbieters auf; dort gelten
-      dessen Datenschutzbestimmungen.
-    </p>
-
-    <h2>Lokale Speicherung im Browser</h2>
-    <p>
-      Das gewählte Design und die Einstellung des Schwans werden ausschließlich in Ihrem Browser (Local Storage)
-      gespeichert, damit sie beim nächsten Besuch vorausgewählt sind. Diese Angaben werden nicht an den Server
-      übertragen und können jederzeit
-      über die Browsereinstellungen gelöscht werden. Ein eingegebener Ortsname wird nicht gespeichert, sondern
-      nur zum Abruf der Daten an den Server dieser Seite übermittelt und dort nicht protokolliert.
-    </p>
-
-    <h2>Ihre Rechte</h2>
-    <p>
-      Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung,
-      Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO) sowie das Recht auf Beschwerde bei einer
-      Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO), z. B. der Sächsischen Datenschutz- und Transparenzbeauftragten.
-    </p>
-
-    <p class="muted small" style="margin-top: 2rem;">Stand: Dezember 2026</p>
   </main>
 </body>
 </html>

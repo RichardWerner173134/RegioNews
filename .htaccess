@@ -1,0 +1,4 @@
+# RegioNews ist rein privat: Suchmaschinen sollen nichts davon aufnehmen (gilt für alle Dateien).
+<IfModule mod_headers.c>
+  Header set X-Robots-Tag "noindex, nofollow, noarchive"
+</IfModule>

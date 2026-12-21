@@ -23,12 +23,6 @@
     } catch (e) { return "#"; }
   }
 
-  // Läuft die Seite über server.js, gehen alle externen Abrufe über den eigenen Server.
-  const VIA_SERVER = location.protocol === "http:" || location.protocol === "https:";
-  function api(url) {
-    return VIA_SERVER ? "/api/proxy?url=" + encodeURIComponent(url) : url;
-  }
-
   async function fetchWithTimeout(url, ms) {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), ms || 12000);
@@ -67,39 +61,13 @@
     history.replaceState(null, "", url);
   }
 
-  // ---------- Umkreis ----------
+  // ---------- Entfernung ----------
 
   function distKm(a, b) {
     const rad = (x) => x * Math.PI / 180;
     const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]);
     const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
     return 2 * 6371 * Math.asin(Math.sqrt(h));
-  }
-
-  function findOrt(name) {
-    const orte = CFG.ORTE || {};
-    const key = Object.keys(orte).find((n) => n.toLowerCase() === String(name || "").toLowerCase());
-    return key ? { name: key, lat: orte[key][0], lon: orte[key][1], lvz: orte[key][2] } : null;
-  }
-
-  // Orte aus CFG.ORTE im Umkreis um den gewählten Ort, nach Entfernung sortiert (ohne den Ort selbst)
-  function umkreisOrte(ort, place) {
-    const self = findOrt(ort) || (place && findOrt(place.name));
-    const center = self ? [self.lat, self.lon] : place ? [place.latitude, place.longitude] : null;
-    if (!center) return [];
-    const ohne = new Set((CFG.UMKREIS_OHNE || []).map((s) => s.toLowerCase()));
-    return Object.keys(CFG.ORTE || {})
-      .map((n) => findOrt(n))
-      .filter((o) => o.name.toLowerCase() !== ort.toLowerCase() && (!self || o.name !== self.name))
-      .filter((o) => !ohne.has(o.name.toLowerCase()))
-      .map((o) => Object.assign(o, { km: distKm(center, [o.lat, o.lon]) }))
-      .filter((o) => o.km <= (CFG.UMKREIS_KM || 50))
-      .sort((a, b) => a.km - b.km);
-  }
-
-  // Erster Umkreis-Ort, der im Text als Ort vorkommt („Wurzen“, „Wurzener …“)
-  function matchUmkreis(text, orte) {
-    return orte.find((o) => scanPlace(text, o.name, true) === 2) || null;
   }
 
   const kmText = (km) => (km < 1 ? "" : " · " + Math.round(km) + " km");
@@ -149,7 +117,7 @@
   async function geocode(ort) {
     const url = "https://geocoding-api.open-meteo.com/v1/search?count=1&language=de&format=json&name=" +
       encodeURIComponent(ort);
-    const data = await (await fetchWithTimeout(api(url))).json();
+    const data = await (await fetchWithTimeout((url))).json();
     if (!data.results || !data.results.length) throw new Error("Ort „" + ort + "“ nicht gefunden");
     return data.results[0];
   }
@@ -169,7 +137,7 @@
         current: "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day,precipitation",
         daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset"
       });
-      const w = await (await fetchWithTimeout(api("https://api.open-meteo.com/v1/forecast?" + params))).json();
+      const w = await (await fetchWithTimeout(("https://api.open-meteo.com/v1/forecast?" + params))).json();
       renderWeather(place, w);
       setSky(w.current.weather_code, w.current.is_day);
     } catch (err) {
@@ -233,30 +201,7 @@
     $("forecast").innerHTML = html;
   }
 
-  // ---------- Nachrichten (Google News RSS, gruppiert nach Thema) ----------
-
-  // Kleine Orte heißen oft wie normale Wörter („Machern“, „Essen“, „Hagen“ …).
-  // Deshalb wird die Suche bei Orten unter 100.000 Einwohnern an die Region gebunden:
-  // "Machern" (Leipzig OR Sachsen)
-  function regionTerms(place) {
-    if (!place) return [];
-    if (place.population && place.population >= 100000) return [];
-    const strip = (s) => (s || "").replace(/^(Landkreis|Kreis|Regierungsbezirk|Stadtkreis|Verwaltungsgemeinschaft|Gemeinde)\s+/i, "").trim();
-    const name = place.name.toLowerCase();
-    const terms = [];
-    [place.admin2, place.admin3, place.admin1].map(strip).forEach((t) => {
-      if (t && t.toLowerCase() !== name && !terms.includes(t)) terms.push(t);
-    });
-    return terms;
-  }
-
-  function newsFeedUrl(ort, terms, zeitraum) {
-    const quote = (s) => (/\s/.test(s) ? '"' + s + '"' : s);
-    let q = '"' + ort + '"';
-    if (terms.length) q += " (" + terms.map(quote).join(" OR ") + ")";
-    q += " when:" + zeitraum;
-    return "https://news.google.com/rss/search?hl=de&gl=DE&ceid=DE:de&q=" + encodeURIComponent(q);
-  }
+  // ---------- Ortsnamen im Text erkennen ----------
 
   // Wörter vor dem Ortsnamen, die zeigen, dass er als normales Wort benutzt wird
   // („von den Machern“, „neuen Machern“, „Dark-Machern“).
@@ -281,80 +226,6 @@
       if (!NON_PLACE_BEFORE.has(prev)) return 2;               // mindestens ein echtes Vorkommen
     }
     return found ? 1 : 0;
-  }
-
-  // Ort steht gar nicht im Titel → Region-Suche hat ihn gefunden, behalten
-  function mentionsPlace(title, ort) { return scanPlace(title, ort) !== 1; }
-
-  // Über server.js: nur der eigene Server wird kontaktiert (keine Drittanbieter im Browser).
-  // Nur wenn die Seite als Datei (file://) geöffnet ist, werden öffentliche CORS-Proxys
-  // als Notlösung genutzt – das ist für die rein lokale Nutzung gedacht.
-  async function fetchFeedItems(feedUrl, defaultSource) {
-    const attempts = [];
-    if (VIA_SERVER) {
-      attempts.push(async () => parseRss(await (await fetchWithTimeout(api(feedUrl), 15000)).text(), defaultSource));
-    } else {
-      attempts.push(async () => {
-        const j = await (await fetchWithTimeout("https://api.allorigins.win/get?url=" + encodeURIComponent(feedUrl), 15000)).json();
-        return parseRss(j.contents, defaultSource);
-      });
-      attempts.push(async () => {
-        const j = await (await fetchWithTimeout("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(feedUrl), 15000)).json();
-        if (j.status !== "ok") throw new Error(j.message || "rss2json Fehler");
-        return j.items.map((it) => Object.assign(
-          normalizeItem(it.title, it.link, it.pubDate, defaultSource || it.author || "", ""),
-          { description: stripHtml(it.description) }));
-      });
-    }
-
-    let lastErr;
-    for (const attempt of attempts) {
-      try {
-        const items = await attempt();
-        if (items && items.length) return items;
-        lastErr = new Error("Keine Artikel gefunden");
-      } catch (e) { lastErr = e; }
-    }
-    throw lastErr || new Error("Feed nicht erreichbar");
-  }
-
-  function stripHtml(s) {
-    return new DOMParser().parseFromString(s || "", "text/html").body.textContent.trim();
-  }
-
-  function parseRss(xmlText, defaultSource) {
-    const doc = new DOMParser().parseFromString(xmlText, "text/xml");
-    if (doc.querySelector("parsererror")) throw new Error("Feed nicht lesbar");
-    return Array.from(doc.querySelectorAll("item")).map((it) => {
-      const get = (sel) => (it.querySelector(sel) || {}).textContent || "";
-      const srcEl = it.querySelector("source");
-      const item = normalizeItem(get("title"), get("link"), get("pubDate"),
-        srcEl ? srcEl.textContent : (defaultSource || ""), srcEl ? srcEl.getAttribute("url") : "");
-      item.description = stripHtml(get("description"));
-      return item;
-    });
-  }
-
-  function normalizeItem(title, link, pubDate, source, sourceUrl) {
-    title = (title || "").trim();
-    // Google News hängt " - Quelle" an den Titel an
-    // Quellnamen können selbst Bindestriche enthalten ("LVZ - Leipziger Volkszeitung")
-    const src = (source || "").trim();
-    const tail = src && title.match(new RegExp("^(.*?)\\s+[-–|]\\s+" + escapeRe(src) + "$"));
-    if (tail) {
-      title = tail[1].trim();
-    } else if (!src) {
-      const m = title.match(/^(.*)\s+[-–]\s+([^-–]+)$/);
-      if (m) { title = m[1].trim(); source = m[2].trim(); }
-    }
-    const date = new Date(pubDate);
-    return {
-      title: title,
-      link: link,
-      date: isNaN(date) ? new Date(0) : date,
-      source: (source || "Unbekannte Quelle").trim(),
-      sourceUrl: sourceUrl || ""
-    };
   }
 
   const STOP = new Set((
@@ -396,10 +267,11 @@
     });
 
     clusters.forEach((c) => {
-      // pro Quelle nur ein Artikel
+      // pro Quelle nur ein Artikel; direkt geladene vor Google-News-Kopien
+      c.items.sort((x, y) => (x.google ? 1 : 0) - (y.google ? 1 : 0));
       const seen = new Set();
       c.items = c.items.filter((it) => {
-        const k = isLvz(it.source) ? "lvz" : it.source.toLowerCase();
+        const k = it.source.toLowerCase();
         if (seen.has(k)) return false;
         seen.add(k);
         return true;
@@ -414,167 +286,230 @@
     return clusters;
   }
 
-  // ---------- Kontext: LVZ-Region oder irgendwo sonst ----------
-  // In der LVZ-Region (Leipzig, Muldental, Nordsachsen …) ist die LVZ die beste Quelle:
-  // ihre Lokalfeeds fließen in „Aus <Ort>“ und „Im Umkreis“ ein und haben Vorrang.
-  // Überall sonst zählen nur frei zugängliche Quellen (Google News), die Nachbarstädte
-  // kommen dann aus Wikidata.
+  // ---------- Nachrichtenquellen ----------
+  // Alle Feeds laufen über proxy.php auf dem eigenen Webserver (keine CORS-Probleme, 10 Min. Zwischenspeicher).
+  // Angezeigt werden nur Überschrift und Link; Teaser und Schlagworte dienen nur der Ortserkennung.
 
-  const isLvz = (source) => /^lvz\b|leipziger volkszeitung/i.test(source || "");
+  async function holen(url) {
+    return (await fetchWithTimeout("proxy.php?url=" + encodeURIComponent(url), 15000)).text();
+  }
 
-  async function getContext(ort, placePromise) {
-    let place = null;
-    try { place = await placePromise; } catch (e) { /* ohne Geodaten weiter */ }
-    const ressort = lvzRessort(ort, place);
-    if (ressort) {
-      return { place, lvz: true, ressort, orte: umkreisOrte(ort, place), region: "(Sachsen OR Leipzig)" };
+  function xml(text) {
+    const doc = new DOMParser().parseFromString(text, "text/xml");
+    if (doc.querySelector("parsererror")) throw new Error("Feed nicht lesbar");
+    return doc;
+  }
+
+  function datum(s) {
+    const d = new Date(s);
+    return isNaN(d) ? new Date(0) : d;
+  }
+
+  function quellName(s) {
+    if (/^lvz\b|leipziger volkszeitung/i.test(s)) return "LVZ";
+    if (/^mdr/i.test(s)) return "MDR";
+    return s;
+  }
+
+  // RSS: MDR und Google News (Google hängt „ - Quelle“ an den Titel und nennt die Quelle in <source>)
+  async function rss(url, quelle) {
+    return Array.from(xml(await holen(url)).querySelectorAll("item")).map((it) => {
+      const get = (sel) => ((it.querySelector(sel) || {}).textContent || "").trim();
+      const src = get("source");
+      let title = get("title");
+      if (src && title.endsWith(" - " + src)) title = title.slice(0, -(src.length + 3)).trim();
+      return {
+        title, link: get("link"), date: datum(get("pubDate")),
+        source: src ? quellName(src) : quelle,
+        description: src ? "" : get("description").replace(/<[^>]*>/g, " "),
+        google: !!src
+      };
+    });
+  }
+
+  // LVZ-News-Sitemap: die rund 100 neuesten Artikel, mit Schlagworten
+  async function lvz(url) {
+    return Array.from(xml(await holen(url)).getElementsByTagNameNS("*", "url")).map((u) => {
+      const tag = (name) => ((u.getElementsByTagNameNS("*", name)[0] || {}).textContent || "").trim();
+      return { title: tag("title"), link: tag("loc"), date: datum(tag("publication_date")), source: "LVZ", description: tag("keywords") };
+    });
+  }
+
+  // tagesschau: Regionalmeldungen aller ARD-Sender für ein Bundesland
+  // Amtlicher Gemeindeschlüssel (Bundesland) → Regionsnummer der tagesschau-API
+  const TS_REGION = { 1: 15, 2: 6, 3: 9, 4: 5, 5: 10, 6: 7, 7: 11, 8: 1, 9: 2, 10: 12, 11: 3, 12: 4, 13: 8, 14: 13, 15: 14, 16: 16 };
+  const SENDER = { "mdr.de": "MDR", "rbb24.de": "rbb24", "ndr.de": "NDR", "br.de": "BR", "swr.de": "SWR",
+    "wdr.de": "WDR", "www1.wdr.de": "WDR", "hessenschau.de": "hessenschau", "sr.de": "SR",
+    "butenunbinnen.de": "buten un binnen", "tagesschau.de": "tagesschau" };
+
+  async function tagesschau(region) {
+    const j = JSON.parse(await holen(CFG.QUELLEN.TAGESSCHAU + region));
+    return (j.news || []).map((n) => {
+      const link = n.shareURL || n.detailsweb || "";
+      let sender = "tagesschau";
+      try { const h = new URL(link).hostname.replace(/^www\./, ""); sender = SENDER[h] || h; } catch (e) { /* bleibt tagesschau */ }
+      const extra = [n.topline, n.firstSentence].concat((n.geotags || []).map((g) => g.tag), (n.tags || []).map((t) => t.tag));
+      return { title: (n.title || "").trim(), link, date: datum(n.date), source: sender, description: extra.filter(Boolean).join(" · ") };
+    });
+  }
+
+  // Google News: Volltextsuche nach dem Ort. Kleine Orte heißen oft wie normale Wörter („Machern“),
+  // deshalb an die Region gebunden: "Machern" (Leipzig OR Sachsen)
+  function googleUrl(name, place) {
+    const strip = (s) => (s || "").replace(/^(Landkreis|Kreis|Stadtkreis|Regierungsbezirk)\s+/i, "").trim();
+    const region = place.population >= 100000 ? [] :
+      [place.admin2, place.admin1].map(strip).filter((t, i, arr) => t && t !== name && arr.indexOf(t) === i);
+    const quote = (s) => (/\s/.test(s) ? "\"" + s + "\"" : s);
+    const q = "\"" + name + "\"" + (region.length ? " (" + region.map(quote).join(" OR ") + ")" : "") +
+      " when:" + (CFG.MAX_ALTER_TAGE || 30) + "d";
+    return "https://news.google.com/rss/search?hl=de&gl=DE&ceid=DE:de&q=" + encodeURIComponent(q);
+  }
+
+  // Alle Quellen parallel laden. Liefert die Artikel und die Namen nicht erreichbarer Quellen.
+  async function loadArticles(laender, name, place) {
+    const Q = CFG.QUELLEN;
+    const jobs = [["LVZ", lvz(Q.LVZ_SITEMAP)], ["Google News", rss(googleUrl(name, place), "Google News")]]
+      .concat(Q.MDR.map((u) => ["MDR", rss(u, "MDR")]))
+      .concat(laender.filter((l) => TS_REGION[l]).map((l) => ["tagesschau", tagesschau(TS_REGION[l])]));
+    const results = await Promise.allSettled(jobs.map((j) => j[1]));
+    const ok = {}, seen = new Set(), items = [];
+    const minDate = Date.now() - (CFG.MAX_ALTER_TAGE || 30) * 864e5;
+    results.forEach((r, i) => {
+      const quelle = jobs[i][0];
+      ok[quelle] = ok[quelle] || r.status === "fulfilled";
+      (r.status === "fulfilled" ? r.value : []).forEach((it) => {
+        if (!it.title || !it.link || seen.has(it.link) || it.date.getTime() < minDate) return;
+        if (it.source === "MDR" && /^(Sachsen|Region\s.+)$/.test(it.title)) return; // Rubrik-Einträge
+        seen.add(it.link);
+        items.push(it);
+      });
+    });
+    return { items, fehlt: Object.keys(ok).filter((k) => !ok[k]) };
+  }
+
+  // ---------- Orte ----------
+  // Alle Gemeinden Deutschlands aus orte.js. „Werder (Havel)“ wird als „Werder“ gesucht.
+
+  let ORTE = null;
+  function alleOrte() {
+    if (!ORTE) {
+      ORTE = (window.REGIONEWS_ORTE || "").trim().split("\n").map((line) => {
+        const [name, lat, lon, land] = line.split("|");
+        return { name, such: name.replace(/\s*\(.*\)$/, "").split("/")[0].trim(), lat: +lat, lon: +lon, land: +land };
+      }).filter((o) => o.such.length >= 3);
     }
-    let orte = [];
-    try { orte = await wikidataUmkreis(ort, place); } catch (e) { orte = []; }
-    const strip = (s) => (s || "").replace(/^(Landkreis|Kreis)\s+/i, "").trim();
-    const terms = place ? [place.admin1, strip(place.admin2)].filter((t, i, a) => t && a.indexOf(t) === i) : [];
-    const region = terms.length ? "(" + terms.map((t) => (/\s/.test(t) ? '"' + t + '"' : t)).join(" OR ") + ")" : "";
-    return { place, lvz: false, ressort: null, orte, region };
+    return ORTE;
   }
 
-  // Städte im Umkreis aus Wikidata (alle Orte mit Stadtrecht, nach Einwohnern).
-  // Großstädte ab UMKREIS_MAX_EINW werden ausgelassen, sonst überfluten sie alles.
-  async function wikidataUmkreis(ort, place) {
-    if (!place) return [];
-    const km = CFG.UMKREIS_KM || 50;
-    const lat = place.latitude.toFixed(2), lon = place.longitude.toFixed(2);
-    const q =
-      'SELECT ?p (SAMPLE(?n) AS ?name) (MAX(?pop) AS ?einw) (SAMPLE(?coord) AS ?c) WHERE { ' +
-      "SERVICE wikibase:around { ?p wdt:P625 ?coord. " +
-      'bd:serviceParam wikibase:center "Point(' + lon + " " + lat + ')"^^geo:wktLiteral. ' +
-      'bd:serviceParam wikibase:radius "' + km + '". } ' +
-      "?p wdt:P31 wd:Q42744322; wdt:P1082 ?pop. " +
-      '?p rdfs:label ?n FILTER(lang(?n)="de") } GROUP BY ?p ORDER BY DESC(?einw) LIMIT 60';
-    const url = "https://query.wikidata.org/sparql?format=json&query=" + encodeURIComponent(q);
-    const j = await (await fetchWithTimeout(api(url), 45000)).json();
-    const max = CFG.UMKREIS_MAX_EINW || 200000;
-    const self = [ort.toLowerCase(), place.name.toLowerCase()];
-    const seen = new Set();
-    return j.results.bindings
-      .map((b) => {
-        const m = /Point\(([-\d.]+) ([-\d.]+)\)/.exec(b.c.value);
-        // „Forst (Lausitz)“ → „Forst“, „Lübbenau/Spreewald“ → „Lübbenau“
-        const name = b.name.value.replace(/\s*\(.*\)$/, "").split("/")[0].trim();
-        return m && { name, einw: Number(b.einw.value), km: distKm([place.latitude, place.longitude], [+m[2], +m[1]]) };
-      })
-      .filter((o) => o && o.einw < max && !self.includes(o.name.toLowerCase()) && !seen.has(o.name) && seen.add(o.name))
-      .slice(0, 32)
-      .sort((a, b) => a.km - b.km);
+  const grundform = (s) => s.replace(/\s*\(.*\)$/, "").split("/")[0].trim();
+
+  // Nachschlagetabelle: kleingeschriebener Suchname → true
+  let NAMEN = null;
+  function namen() {
+    if (!NAMEN) { NAMEN = new Set(); alleOrte().forEach((o) => NAMEN.add(o.such.toLowerCase())); }
+    return NAMEN;
   }
 
-  // Frisches zuerst (≤ 2 Tage, ≤ 7 Tage, älter), dann mehr Quellen, dann LVZ, dann neuer, dann näher.
-  function rankClusters(clusters, preferLvz) {
-    const now = Date.now();
-    const bucket = (c) => { const d = (now - c.newest) / 864e5; return d <= 2 ? 0 : d <= 7 ? 1 : 2; };
-    const lvz = (c) => (preferLvz && c.items.some((i) => isLvz(i.source)) ? 0 : 1);
-    if (preferLvz) clusters.forEach((c) => { c.lead = c.items.find((i) => isLvz(i.source)) || c.lead; });
-    const day = (d) => Math.floor(d.getTime() / 864e5);
-    return clusters.sort((a, b) =>
-      bucket(a) - bucket(b) || b.sources - a.sources || lvz(a) - lvz(b) ||
-      day(b.newest) - day(a.newest) || (a.lead.km || 999) - (b.lead.km || 999));
-  }
-
-  // ---------- Aus <Ort> ----------
-
-  async function loadNews(ort, ctxPromise, lvzPromise) {
-    const el = $("news");
-    el.innerHTML = '<p class="muted">Lade Nachrichten …</p>';
-    const count = Math.max(3, Math.min(5, CFG.NEWS_COUNT));
-    const ctx = await ctxPromise;
-    const terms = regionTerms(ctx.place);
-    const lvzOwn = ctx.lvz ? (await lvzPromise).filter((it) => it.mentions) : [];
-    // Bei kleinen Orten gibt es selten täglich Meldungen → Zeitraum schrittweise erweitern
-    const zeitraeume = [CFG.NEWS_ZEITRAUM, "7d", "30d"].filter((z, i, a) => a.indexOf(z) === i);
-    let clusters = [], used = zeitraeume[0], lastErr = null;
-    for (const z of zeitraeume) {
-      used = z;
-      let google = [];
-      try {
-        google = (await fetchFeedItems(newsFeedUrl(ort, terms, z))).filter((it) => mentionsPlace(it.title, ort));
-        lastErr = null;
-      } catch (e) { lastErr = e; }
-      clusters = rankClusters(clusterStories(lvzOwn.concat(google), ort), ctx.lvz);
-      if (clusters.length >= count) break;
+  // Alle Gemeindenamen in einem Text, in Reihenfolge des Auftretens.
+  // Erkennt Mehrwort-Namen („Bad Düben“), Bindestrich-Teile („Potsdam-Golm“) und Adjektive („Wurzener“).
+  // Stehen zwei Ortsnamen direkt hintereinander („Werder Bremen“), zählt nur der zweite.
+  function orteImText(text, extra) {
+    const set = namen();
+    const has = (s) => set.has(s) || s === extra;
+    const words = text.match(/\p{L}+(?:-\p{L}+)*/gu) || [];
+    const found = [];
+    for (let i = 0; i < words.length; i++) {
+      let hit = null, len = 1;
+      for (let n = 4; n >= 2 && !hit; n--) {                 // längste Mehrwort-Namen zuerst
+        const g = words.slice(i, i + n).join(" ").toLowerCase();
+        if (i + n <= words.length && has(g)) { hit = g; len = n; }
+      }
+      if (!hit) {
+        const w = words[i].toLowerCase();
+        const kandidaten = [w].concat(w.includes("-") ? w.split("-") : []);
+        for (const k of kandidaten) {
+          if (has(k)) { hit = k; break; }
+          if (k.length > 5 && k.endsWith("er") && has(k.slice(0, -2))) { hit = k.slice(0, -2); break; }
+        }
+      }
+      if (!hit || !/^\p{Lu}/u.test(words[i])) continue;        // Ortsnamen beginnen groß
+      found.push({ name: hit, pos: i, len });
+      i += len - 1;
     }
-    if (!clusters.length && lastErr) {
-      el.innerHTML =
-        '<div class="card"><p class="error">Nachrichten konnten nicht geladen werden: ' + esc(lastErr.message) + "</p>" +
-        '<p class="muted small" style="margin-top:.5rem">Tipp: Starte die Seite über <code>node server.js</code>.</p></div>';
-      return [];
-    }
-    const shown = clusters.slice(0, count);
-    renderNews(el, shown, "Keine Meldungen zu " + ort + " in den letzten " + zeitraumText(used) + ".");
-    $("newsHint").textContent = "Zeitraum: letzte " + zeitraumText(used) +
-      " · Quellen: " + (ctx.lvz ? "LVZ + Google News" : "Google News (frei zugänglich)") + ".";
-    return shown;
+    return found
+      .filter((f, k) => !(found[k + 1] && found[k + 1].pos === f.pos + f.len))   // „Werder Bremen“ → Bremen
+      .map((f) => f.name)
+      .filter((name, k, arr) => arr.indexOf(name) === k && scanPlace(text, name, true) === 2);
   }
 
-  // ---------- Im Umkreis ----------
-  // Google News: ein Abruf je 8 Nachbarorte, parallel. Es zählen nur Meldungen,
-  // deren Überschrift einen der Orte nennt. In der LVZ-Region kommen die
-  // LVZ-Lokalmeldungen aus den Nachbarressorts dazu.
+  // Mittelpunkt, Bundesland und alle Gemeinden im Umkreis (ohne den Ort selbst), nächste zuerst.
+  function umkreis(ort, place) {
+    const center = [place.latitude, place.longitude];
+    const selbst = [grundform(ort).toLowerCase(), grundform(place.name).toLowerCase()];
+    const best = new Map();
+    let land = null, landKm = Infinity;
+    alleOrte().forEach((o) => {
+      const km = distKm(center, [o.lat, o.lon]);
+      if (km < landKm) { landKm = km; land = o.land; }
+      if (km > (CFG.UMKREIS_KM || 50) || selbst.includes(o.such.toLowerCase())) return;
+      const vorher = best.get(o.such);
+      if (!vorher || km < vorher.km) best.set(o.such, { name: o.such, km, land: o.land });
+    });
+    const orte = [...best.values()].sort((a, b) => a.km - b.km);
+    const laender = [...new Set([land].concat(orte.map((o) => o.land)).filter(Boolean))];
+    return { orte, laender };
+  }
 
-  async function loadUmkreis(ort, ctxPromise, ownPromise, lvzPromise) {
-    const el = $("umkreis");
-    el.innerHTML = '<p class="muted">Lade Umkreis …</p>';
+  // ---------- Einsortieren: nach Orten im Artikel ----------
+
+  async function loadNewsAll(ort, placePromise) {
+    const own = $("news"), um = $("umkreis");
+    own.innerHTML = '<p class="muted">Lade Nachrichten …</p>';
+    um.innerHTML = '<p class="muted">Lade Umkreis …</p>';
     $("umkreisKm").textContent = CFG.UMKREIS_KM || 50;
-    const ctx = await ctxPromise;
-    const orte = ctx.orte;
-    const lvzUm = ctx.lvz ? (await lvzPromise).filter((it) => !it.mentions) : [];
-    if (!orte.length && !lvzUm.length) {
-      el.innerHTML = '<p class="muted">Keine Nachbarorte gefunden.</p>';
-      $("umkreisHint").textContent = "";
+    let place;
+    try { place = await placePromise; }
+    catch (e) {
+      own.innerHTML = um.innerHTML = '<p class="error">' + esc(e.message) + "</p>";
       return;
     }
+    const { orte, laender } = umkreis(ort, place);
+    const name = grundform(ort);
+    const { items, fehlt } = await loadArticles(laender, name, place);
 
-    const count = CFG.UMKREIS_COUNT || 6;
-    const chunks = [];
-    for (let i = 0; i < orte.length; i += 8) chunks.push(orte.slice(i, i + 8));
-    const url = (names, z) => "https://news.google.com/rss/search?hl=de&gl=DE&ceid=DE:de&q=" + encodeURIComponent(
-      "(" + names.map((n) => '"' + n + '"').join(" OR ") + ")" + (ctx.region ? " " + ctx.region : "") + " when:" + z);
+    // Zuordnung: Orte aus der Überschrift; nur wenn dort keiner steht, aus Teaser und Schlagworten.
+    // Gewählter Ort genannt → links. Sonst nächster genannter Ort im Umkreis → rechts. Sonst weg.
+    const eigen = name.toLowerCase();
+    const imUmkreis = new Map(orte.map((o) => [o.name.toLowerCase(), o]));
+    const links = [], rechts = [];
+    items.sort((a, b) => b.date - a.date).forEach((it) => {
+      let genannt = orteImText(it.title, eigen);
+      if (!genannt.length) genannt = orteImText(it.description || "", eigen);
+      if (genannt.includes(eigen)) { links.push(it); return; }
+      // Google hat den Ort im Artikeltext gefunden – nur „von den Machern …“ in der Überschrift zählt nicht
+      if (it.google) { if (scanPlace(it.title, name, true) !== 1) links.push(it); return; }
+      const hit = genannt.map((n) => imUmkreis.get(n)).filter(Boolean).sort((x, y) => x.km - y.km)[0];
+      if (hit) { it.ort = hit.name; it.km = hit.km; rechts.push(it); }
+    });
 
-    const own = await ownPromise;
-    const ownLinks = new Set(own.flatMap((c) => c.items.map((i) => i.link)));
-    let clusters = [], used = CFG.NEWS_ZEITRAUM;
-    for (const z of [CFG.NEWS_ZEITRAUM, "7d"].filter((v, i, a) => a.indexOf(v) === i)) {
-      used = z;
-      const results = await Promise.allSettled(chunks.map((c) => fetchFeedItems(url(c.map((o) => o.name), z))));
-      const seen = new Set(), items = [];
-      results.forEach((r) => (r.status === "fulfilled" ? r.value : []).forEach((it) => {
-        const key = it.link + "|" + it.title.toLowerCase();
-        if (seen.has(key) || scanPlace(it.title, ort) === 2) return; // Ort selbst steht in der Spalte davor
-        const hit = matchUmkreis(it.title, orte);
-        if (!hit) return;
-        seen.add(key);
-        it.ort = hit.name; it.km = hit.km;
-        items.push(it);
-      }));
-      clusters = clusterStories(lvzUm.concat(items), "")
-        .filter((c) => !c.items.some((i) => ownLinks.has(i.link)));
-      if (clusters.length >= count) break;
-      if (chunks.length && results.every((r) => r.status === "rejected")) break;
-    }
-    renderNews(el, rankClusters(clusters, ctx.lvz).slice(0, count), "Keine Meldungen aus dem Umkreis gefunden.");
-    const ohne = ctx.lvz ? (CFG.UMKREIS_OHNE || []) : [];
-    $("umkreisHint").textContent = "Zeitraum: letzte " + zeitraumText(used) + " · " + orte.length + " Orte bis " +
-      (CFG.UMKREIS_KM || 50) + " km" + (ohne.length ? " (ohne " + ohne.join(", ") + ")" : "") +
-      (ctx.lvz ? " · mit LVZ-Lokalteil" : "") + ".";
-  }
+    const cluster = (list, ortName) => clusterStories(list, ortName).sort((a, b) => b.newest - a.newest);
+    const quellen = "LVZ, MDR, tagesschau, Google News";
+    const warnung = fehlt.length ? " · nicht erreichbar: " + fehlt.join(", ") : "";
+    const zeit = "letzte " + (CFG.MAX_ALTER_TAGE || 30) + " Tage";
 
-  function zeitraumText(z) {
-    const n = parseInt(z, 10);
-    if (/h$/.test(z)) return n + " Stunden";
-    return n === 1 ? "24 Stunden" : n + " Tage";
+    renderNews(own, cluster(links, name).slice(0, CFG.ORT_COUNT || 6),
+      "Derzeit keine Meldungen über " + name + " in " + quellen + ".");
+    $("newsHint").textContent = "Artikel, die " + name + " nennen · " + quellen + " · " + zeit + warnung;
+
+    renderNews(um, cluster(rechts, "").slice(0, CFG.UMKREIS_COUNT || 8),
+      "Keine Meldungen aus dem Umkreis gefunden.");
+    $("umkreisHint").textContent = "Artikel, die einen von " + orte.length + " Orten bis " +
+      (CFG.UMKREIS_KM || 50) + " km nennen · " + quellen + warnung;
   }
 
   function renderNews(el, clusters, emptyText) {
     if (!clusters.length) {
-      el.innerHTML = '<p class="muted">' + esc(emptyText || "Keine aktuellen Meldungen gefunden.") + "</p>";
+      el.innerHTML = '<p class="muted">' + esc(emptyText) + "</p>";
       return;
     }
     el.innerHTML = clusters.map((c, i) => {
@@ -598,58 +533,15 @@
     }).join("");
   }
 
-  // ---------- LVZ-Lokalfeeds ----------
-  // Aus urheberrechtlichen Gründen werden nur Überschrift und Link angezeigt
-  // (kein Teaser-Text, keine Bilder). Der Teaser wird nur intern genutzt, um
-  // Meldungen zum Ort zu erkennen.
-
-  // Ressort des Ortes selbst (aus CFG.ORTE, sonst über den Landkreis)
-  function lvzRessort(ort, place) {
-    const self = findOrt(ort) || (place && findOrt(place.name));
-    if (self) return self.lvz;
-    const kreise = CFG.LVZ_KREISE || {};
-    for (const k of place ? [place.admin2, place.admin3] : []) {
-      if (k && kreise[k.toLowerCase()]) return kreise[k.toLowerCase()];
-    }
-    return null;
-  }
-
-  // Alle Lokalressorts im Umkreis laden. mentions: 2 = Ort im Titel, 1 = nur im Teaser, 0 = Umkreis.
-  async function loadLvzItems(ort, ctxPromise) {
-    const ctx = await ctxPromise;
-    if (!ctx.lvz) return [];
-    const ressorts = [ctx.ressort].concat(ctx.orte.map((o) => o.lvz)).filter((r, i, a) => r && a.indexOf(r) === i);
-    const results = await Promise.allSettled(ressorts.map((r) =>
-      fetchFeedItems("https://www.lvz.de/arc/outboundfeeds/rss/category/lokales/" + r + "/", "LVZ")));
-    const ohne = (CFG.UMKREIS_OHNE || []).filter((o) => o.toLowerCase() !== ort.toLowerCase());
-    const seen = new Set(), items = [];
-    results.forEach((r) => (r.status === "fulfilled" ? r.value : []).forEach((it) => {
-      if (seen.has(it.link)) return;
-      seen.add(it.link);
-      it.mentions = scanPlace(it.title, ort, true) === 2 ? 2 : scanPlace(it.description || "", ort, true) === 2 ? 1 : 0;
-      if (!it.mentions) {
-        const hit = matchUmkreis(it.title, ctx.orte);
-        if (hit) { it.ort = hit.name; it.km = hit.km; }
-        // Großstadt-Meldungen („Staus in Leipzig“) gehören nicht in den Umkreis
-        else if (ohne.some((o) => scanPlace(it.title, o, true) === 2)) return;
-      }
-      items.push(it);
-    }));
-    return items;
-  }
-
   // ---------- Start ----------
 
   function load(ort) {
     renderHeader(ort);
     const placePromise = geocode(ort);
-    placePromise.catch(() => {}); // Fehler wird in loadWeather behandelt
+    placePromise.catch(() => {}); // Fehler wird in loadWeather/loadNewsAll angezeigt
     loadWeather(placePromise);
-    const ctx = getContext(ort, placePromise);
-    const lvz = loadLvzItems(ort, ctx).catch(() => []);
-    const own = loadNews(ort, ctx, lvz).catch(() => []);
-    loadUmkreis(ort, ctx, own, lvz).catch((e) => {
-      $("umkreis").innerHTML = '<p class="error">Umkreis konnte nicht geladen werden: ' + esc(e.message) + "</p>";
+    loadNewsAll(ort, placePromise).catch((e) => {
+      $("news").innerHTML = '<p class="error">Nachrichten konnten nicht geladen werden: ' + esc(e.message) + "</p>";
     });
     $("updated").textContent = "Stand: " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
   }

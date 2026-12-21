@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow, noarchive">
   <title>RegioNews – Dein Morgen</title>
   <script src="theme.js"></script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%8F%B0%3C/text%3E%3C/svg%3E">
@@ -179,7 +182,7 @@
 
     <section class="umkreis" aria-labelledby="umkreisTitle">
       <h2 id="umkreisTitle" class="section-title">Im Umkreis <span class="small-title">bis <span id="umkreisKm">50</span> km</span></h2>
-      <p id="umkreisHint" class="muted small">Meldungen aus den Nachbarorten.</p>
+      <p id="umkreisHint" class="muted small">Lade …</p>
       <div id="umkreis" class="news-list"><p class="muted">Lade Umkreis …</p></div>
     </section>
   </main>
@@ -187,15 +190,18 @@
   <footer class="footer">
     <p class="fleuron" aria-hidden="true">❦</p>
     Wetter: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> ·
-    Nachrichten: Google News RSS und – in der Region Leipzig/Muldental –
-    <a href="https://www.lvz.de/" target="_blank" rel="noopener">LVZ</a> ·
-    Nachbarorte: <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a> ·
+    Nachrichten: <a href="https://www.lvz.de/" target="_blank" rel="noopener">LVZ</a>,
+    <a href="https://www.mdr.de/nachrichten/" target="_blank" rel="noopener">MDR</a>,
+    <a href="https://www.tagesschau.de/inland/regional/" target="_blank" rel="noopener">tagesschau</a>,
+    <a href="https://news.google.com/" target="_blank" rel="noopener">Google News</a> ·
+    Gemeinden: <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a> ·
     Inhalte und Rechte liegen bei den jeweiligen Verlagen ·
     <span id="updated"></span> ·
-    <a href="impressum.html">Impressum &amp; Datenschutz</a>
+    <a href="impressum.html">Hinweis &amp; Datenschutz</a>
   </footer>
 
   <script src="config.js"></script>
+  <script src="orte.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
